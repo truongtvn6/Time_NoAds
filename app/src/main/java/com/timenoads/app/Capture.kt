@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -35,8 +36,9 @@ suspend fun captureAndSave(
     return try {
         withContext(Dispatchers.IO) {
             val rotation = image.imageInfo.rotationDegrees.toFloat()
+            val cropRect = Rect(image.cropRect)
             val source = image.toBitmap()
-            saveBitmap(context, source, rotation, data, isFront)
+            saveBitmap(context, source, cropRect, rotation, data, isFront)
         }
     } finally {
         image.close()
@@ -70,6 +72,7 @@ private suspend fun takePicture(
 private fun saveBitmap(
     context: Context,
     source: Bitmap,
+    cropRect: Rect,
     rotationDegrees: Float,
     data: WatermarkData,
     isFront: Boolean,
@@ -77,14 +80,29 @@ private fun saveBitmap(
     var transformed: Bitmap? = null
     var mutable: Bitmap? = null
     try {
-        transformed = if (rotationDegrees == 0f && !isFront) {
+        val validCrop = Rect(cropRect).apply {
+            if (!intersect(0, 0, source.width, source.height) || isEmpty) {
+                set(0, 0, source.width, source.height)
+            }
+        }
+        val needCrop = validCrop.left != 0 || validCrop.top != 0 ||
+            validCrop.width() != source.width || validCrop.height() != source.height
+        transformed = if (!needCrop && rotationDegrees == 0f && !isFront) {
             source
         } else {
             val matrix = Matrix().apply {
                 if (rotationDegrees != 0f) postRotate(rotationDegrees)
                 if (isFront) postScale(-1f, 1f)
             }
-            Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+            Bitmap.createBitmap(
+                source,
+                validCrop.left,
+                validCrop.top,
+                validCrop.width(),
+                validCrop.height(),
+                matrix,
+                true,
+            )
         }
         mutable = if (transformed.isMutable && transformed.config == Bitmap.Config.ARGB_8888) {
             transformed

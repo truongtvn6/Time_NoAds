@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.graphics.withTranslation
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -71,10 +72,9 @@ fun drawWatermark(canvas: Canvas, width: Int, height: Int, data: WatermarkData) 
             .setIncludePad(false)
             .build()
         val addressTopY = cursorY - addressLayout.height
-        canvas.save()
-        canvas.translate(margin, addressTopY)
-        addressLayout.draw(canvas)
-        canvas.restore()
+        canvas.withTranslation(margin, addressTopY) {
+            addressLayout.draw(this)
+        }
         cursorY = addressTopY - base * 0.016f
     }
 

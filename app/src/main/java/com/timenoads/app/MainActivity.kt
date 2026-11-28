@@ -76,6 +76,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -312,7 +313,7 @@ private fun CameraScreen(hasLocationPermission: Boolean) {
                     selected = showAddress,
                     onClick = {
                         showAddress = !showAddress
-                        prefs.edit().putBoolean(KEY_SHOW_ADDRESS, showAddress).apply()
+                        prefs.edit { putBoolean(KEY_SHOW_ADDRESS, showAddress) }
                     },
                     label = { Text("Địa chỉ") },
                 )
@@ -320,7 +321,7 @@ private fun CameraScreen(hasLocationPermission: Boolean) {
                     selected = showCoords,
                     onClick = {
                         showCoords = !showCoords
-                        prefs.edit().putBoolean(KEY_SHOW_COORDS, showCoords).apply()
+                        prefs.edit { putBoolean(KEY_SHOW_COORDS, showCoords) }
                     },
                     label = { Text("Tọa độ") },
                 )
@@ -382,7 +383,7 @@ private fun CameraScreen(hasLocationPermission: Boolean) {
                                 lastPhotoUri = captureAndSave(
                                     context = context,
                                     controller = cameraController,
-                                    data = watermarkData,
+                                    data = watermarkData.copy(timeMillis = System.currentTimeMillis()),
                                     isFront = isFrontCamera,
                                 )
                             } catch (e: CancellationException) {
@@ -404,7 +405,10 @@ private fun CameraScreen(hasLocationPermission: Boolean) {
                     modifier = Modifier.weight(1f),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
-                    OutlinedButton(onClick = { isFrontCamera = !isFrontCamera }) {
+                    OutlinedButton(
+                        onClick = { isFrontCamera = !isFrontCamera },
+                        enabled = !isCapturing,
+                    ) {
                         Text(if (isFrontCamera) "Trước" else "Sau")
                     }
                 }
