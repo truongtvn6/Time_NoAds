@@ -89,6 +89,8 @@ import kotlinx.coroutines.withContext
 private const val PREFS_NAME = "time_noads_prefs"
 private const val KEY_SHOW_ADDRESS = "show_address"
 private const val KEY_SHOW_COORDS = "show_coords"
+private const val KEY_IS_FRONT_CAMERA = "is_front_camera"
+private const val KEY_LAST_PHOTO_URI = "last_photo_uri"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -197,10 +199,12 @@ private fun CameraScreen(hasLocationPermission: Boolean) {
 
     var showAddress by remember { mutableStateOf(prefs.getBoolean(KEY_SHOW_ADDRESS, true)) }
     var showCoords by remember { mutableStateOf(prefs.getBoolean(KEY_SHOW_COORDS, true)) }
-    var isFrontCamera by remember { mutableStateOf(false) }
+    var isFrontCamera by remember { mutableStateOf(prefs.getBoolean(KEY_IS_FRONT_CAMERA, false)) }
     var flashMode by remember { mutableIntStateOf(ImageCapture.FLASH_MODE_OFF) }
     var isCapturing by remember { mutableStateOf(false) }
-    var lastPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var lastPhotoUri by remember {
+        mutableStateOf(prefs.getString(KEY_LAST_PHOTO_URI, null)?.let(Uri::parse))
+    }
     var thumbnail by remember { mutableStateOf<ImageBitmap?>(null) }
     var timeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
@@ -222,6 +226,11 @@ private fun CameraScreen(hasLocationPermission: Boolean) {
     val cameraController = remember {
         LifecycleCameraController(context).apply {
             setEnabledUseCases(CameraController.IMAGE_CAPTURE)
+            cameraSelector = if (isFrontCamera) {
+                CameraSelector.DEFAULT_FRONT_CAMERA
+            } else {
+                CameraSelector.DEFAULT_BACK_CAMERA
+            }
             isPinchToZoomEnabled = true
             isTapToFocusEnabled = true
         }
@@ -242,6 +251,7 @@ private fun CameraScreen(hasLocationPermission: Boolean) {
             cameraController.cameraSelector = selector
         } catch (_: Exception) {
             isFrontCamera = !isFrontCamera
+            prefs.edit { putBoolean(KEY_IS_FRONT_CAMERA, isFrontCamera) }
             Toast.makeText(context, "Không tìm thấy camera phù hợp", Toast.LENGTH_SHORT).show()
         }
     }
@@ -252,11 +262,18 @@ private fun CameraScreen(hasLocationPermission: Boolean) {
 
     LaunchedEffect(lastPhotoUri) {
         val uri = lastPhotoUri
-        thumbnail = if (uri == null) {
-            null
+        if (uri == null) {
+            thumbnail = null
         } else {
-            withContext(Dispatchers.IO) {
+            val loaded = withContext(Dispatchers.IO) {
                 loadThumbnailBitmap(context, uri)?.asImageBitmap()
+            }
+            if (loaded != null) {
+                thumbnail = loaded
+            } else {
+                thumbnail = null
+                lastPhotoUri = null
+                prefs.edit { remove(KEY_LAST_PHOTO_URI) }
             }
         }
     }
@@ -380,12 +397,14 @@ private fun CameraScreen(hasLocationPermission: Boolean) {
                         isCapturing = true
                         scope.launch {
                             try {
-                                lastPhotoUri = captureAndSave(
+                                val savedUri = captureAndSave(
                                     context = context,
                                     controller = cameraController,
                                     data = watermarkData.copy(timeMillis = System.currentTimeMillis()),
                                     isFront = isFrontCamera,
                                 )
+                                lastPhotoUri = savedUri
+                                prefs.edit { putString(KEY_LAST_PHOTO_URI, savedUri.toString()) }
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
@@ -406,7 +425,10 @@ private fun CameraScreen(hasLocationPermission: Boolean) {
                     contentAlignment = Alignment.CenterEnd,
                 ) {
                     OutlinedButton(
-                        onClick = { isFrontCamera = !isFrontCamera },
+                        onClick = {
+                            isFrontCamera = !isFrontCamera
+                            prefs.edit { putBoolean(KEY_IS_FRONT_CAMERA, isFrontCamera) }
+                        },
                         enabled = !isCapturing,
                     ) {
                         Text(if (isFrontCamera) "Trước" else "Sau")
