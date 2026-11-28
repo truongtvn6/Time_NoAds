@@ -52,7 +52,7 @@ File APK đầu ra nằm tại: `app/build/outputs/apk/debug/app-debug.apk`.
 ```powershell
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
-*(Lưu ý trên các máy Oppo / Vivo / Realme: cần bật thêm mục **Cài đặt qua USB** trong Tùy chọn nhà phát triển và xác nhận hộp thoại cài đặt trên màn hình điện thoại).*
+*(Lưu ý cần bật thêm mục **Cài đặt qua USB** trong Tùy chọn nhà phát triển và xác nhận hộp thoại cài đặt trên màn hình điện thoại).*
 
 ## Quyền truy cập & Quyền riêng tư
 
